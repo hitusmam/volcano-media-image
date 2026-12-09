@@ -1,32 +1,26 @@
 # Slim Volcano Media GPU Image for Vast.ai (<60s boot, 0s pip/apt setup)
-FROM vastai/pytorch:cuda-12.4.1-auto
+FROM pytorch/pytorch:2.4.1-cuda12.4-cudnn9-runtime
 
 ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PATH="/venv/main/bin:${PATH}"
+    PATH="/opt/conda/bin:${PATH}"
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ffmpeg libgl1 libglib2.0-0 fontconfig \
-    fonts-noto-cjk fonts-nanum \
+    fonts-nanum openssh-server \
     git curl wget ca-certificates \
     && fc-cache -fv \
     && rm -rf /var/lib/apt/lists/*
 
-# Reuse the base image's PyTorch Python environment (/venv/main/bin if present)
-# so we never re-download multi-GB PyTorch wheels or create a split venv.
-RUN PY_BIN="$(command -v python3)" \
-    && if [ -x /venv/main/bin/python3 ]; then PY_BIN="/venv/main/bin/python3"; fi \
-    && echo "Using Python: ${PY_BIN}" \
-    && "${PY_BIN}" -m pip install --no-cache-dir \
-       opencv-python-headless pillow easyocr pydub \
-       numpy scipy psutil requests \
-       fastapi uvicorn aiohttp pydantic \
-    && if [ "${PY_BIN}" != "/usr/bin/python3" ] && [ -d /venv/main/bin ]; then \
-         ln -sf /venv/main/bin/python3 /usr/local/bin/python3; \
-         ln -sf /venv/main/bin/python /usr/local/bin/python || true; \
-       fi \
-    && python3 -c "import torch, cv2, PIL, easyocr, pydub, psutil, requests; print('VOLCANO_MEDIA_OK')" \
+RUN /opt/conda/bin/pip install --no-cache-dir \
+    opencv-python-headless pillow easyocr pydub \
+    numpy scipy psutil requests \
+    fastapi uvicorn aiohttp pydantic \
+    && ln -sf /opt/conda/bin/python3 /usr/local/bin/python3 \
+    && ln -sf /opt/conda/bin/python /usr/local/bin/python \
+    && ln -sf /opt/conda/bin/pip /usr/local/bin/pip \
+    && /usr/local/bin/python3 -c "import torch, cv2, PIL, easyocr, pydub, psutil, requests; print('VOLCANO_MEDIA_OK')" \
     && ffmpeg -version | head -n 1 \
     && fc-list :lang=ko | head -n 3
 

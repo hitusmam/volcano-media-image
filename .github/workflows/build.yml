@@ -15,17 +15,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Free Disk Space
-        uses: jlumbroso/free-disk-space@v1.3.1
-        with:
-          tool-cache: false
-          android: true
-          dotnet: true
-          haskell: true
-          large-packages: false
-          docker-images: false
-          swap-storage: true
-
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
@@ -47,5 +36,3 @@ jobs:
             ghcr.io/hitusmam/volcano-media:latest
           labels: |
             org.opencontainers.image.source=https://github.com/hitusmam/volcano-media-image
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
