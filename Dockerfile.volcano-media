@@ -11,16 +11,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     python3 python3-pip ffmpeg libgl1 libglib2.0-0 fontconfig \
     fonts-nanum openssh-server git curl wget ca-certificates \
     && fc-cache -fv \
-    && mkdir -p /run/sshd /root/.ssh \
+    && mkdir -p /run/sshd /root/.ssh /workspace \
     && chmod 700 /root/.ssh \
     && ssh-keygen -A \
     && sed -i 's/^#*PermitRootLogin.*/PermitRootLogin prohibit-password/' /etc/ssh/sshd_config \
     && sed -i 's/^#*PubkeyAuthentication.*/PubkeyAuthentication yes/' /etc/ssh/sshd_config \
     && sed -i 's/^#*PasswordAuthentication.*/PasswordAuthentication no/' /etc/ssh/sshd_config \
+    && echo 'UseDNS no' >> /etc/ssh/sshd_config \
     && rm -rf /var/lib/apt/lists/*
 
 RUN python3 -m pip install --no-cache-dir --upgrade pip \
-    && python3 -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cu124 \
+    && python3 -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu \
        torch==2.4.1 torchvision==0.19.1
 
 RUN python3 -m pip install --no-cache-dir \
@@ -28,18 +29,22 @@ RUN python3 -m pip install --no-cache-dir \
     numpy scipy psutil requests \
     fastapi uvicorn aiohttp pydantic \
     && python3 -c "import torch, cv2, PIL, easyocr, pydub, psutil, requests; print('VOLCANO_MEDIA_OK', torch.__version__)" \
-    && ffmpeg -version | head -n 1 \
-    && fc-list :lang=ko | head -n 3
+    && ffmpeg -hide_banner -encoders | grep -q h264_nvenc \
+    && fc-list :lang=ko | grep -q .
 
 RUN printf '%s\n' \
     '#!/usr/bin/env bash' \
     'set -e' \
-    'mkdir -p /run/sshd /root/.ssh' \
+    'mkdir -p /run/sshd /root/.ssh /workspace' \
     'chmod 700 /root/.ssh' \
+    ': > /root/.ssh/authorized_keys' \
     'if [ -n "${VOLCANO_SSH_PUBKEY:-}" ]; then' \
-    '  printf "%s\n" "${VOLCANO_SSH_PUBKEY}" > /root/.ssh/authorized_keys' \
-    '  chmod 600 /root/.ssh/authorized_keys' \
+    '  printf "%s\n" "${VOLCANO_SSH_PUBKEY}" >> /root/.ssh/authorized_keys' \
     'fi' \
+    'if [ -n "${SSH_PUBLIC_KEY:-}" ]; then' \
+    '  printf "%s\n" "${SSH_PUBLIC_KEY}" >> /root/.ssh/authorized_keys' \
+    'fi' \
+    'chmod 600 /root/.ssh/authorized_keys' \
     'if [ -n "${VOLCANO_ONSTART:-}" ]; then' \
     '  bash -lc "${VOLCANO_ONSTART}" >/tmp/volcano_onstart.log 2>&1 &' \
     'fi' \
